@@ -171,7 +171,6 @@ def excerpt_for(claim: str, doc_id: str, n_lines: int = 3) -> str:
     return "\n".join(lines[:n_lines])
 
 
-# ---- step 3a -----------------------------------------------------------------------------------------------
 def claim_checks(*, output, **kwargs):
     """Every claim against every source it cites. Returns three Evaluations:
 
@@ -233,7 +232,6 @@ def claim_checks(*, output, **kwargs):
     return out
 
 
-# ---- step 3b -----------------------------------------------------------------------------------------------
 def coverage(*, output, expected_output, **kwargs):
     """Each key fact (expected_output["must_cover"]) judged against the report: YES = 1, PARTIAL = 0.5, NO = 0.
     Returns two Evaluations:
@@ -245,8 +243,24 @@ def coverage(*, output, expected_output, **kwargs):
     nuggets = (expected_output or {}).get("must_cover", [])
     if not nuggets:
         return []
-    # TODO: judge_nugget(nug["text"], output["report"])["verdict"] for each nugget, then the two values above.
-    return []
+    score = {"YES": 1.0, "PARTIAL": 0.5}           # NO and INVALID -> 0
+    total = weight_sum = 0.0
+    missed, vital_missed = [], []
+    for nug in nuggets:
+        v = judge_nugget(nug["text"], output["report"])["verdict"]
+        w = 2.0 if nug.get("vital") else 1.0
+        total += w * score.get(v, 0.0)
+        weight_sum += w
+        if v != "YES":
+            missed.append(f'{nug["id"]}: {v}')
+            if nug.get("vital"):
+                vital_missed.append(f'{nug["id"]} ({v})')
+    return [
+        Evaluation(name="coverage", value=total / weight_sum,
+                   comment=f"not fully covered: {', '.join(missed)}" if missed else ""),
+        Evaluation(name="vital_covered", value=0.0 if vital_missed else 1.0,
+                   comment=f"vital missing: {', '.join(vital_missed)}" if vital_missed else ""),
+    ]
 
 
 JUDGE_EVALUATORS = [claim_checks, coverage]
