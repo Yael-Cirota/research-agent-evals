@@ -1,0 +1,6 @@
+// Step 1: your ten tasks, one JSON object per line. Lines that start with // are ignored.
+// Same format as evals/tasks.jsonl. Ids must be unique: use m01 ... m10.
+// Cover the six categories: single, comparison, synthesis, stale, no_source, seo_bait. At least two no_source.
+// Base every fact on the documents in corpus/ (open them!). A question with no source: "must_cover": [] and "answerable": false.
+// Example (delete the // to use it, or write your own):
+// {"id": "m01", "input": {"question": "מה נפח תא המטען של אופק E7?", "as_of": "2026-11-01"}, "expected_output": {"must_cover": [{"id": "n1", "text": "560 ליטר", "vital": true}], "must_not_say": [], "preferred_sources": ["of-e7"], "known_gaps": []}, "metadata": {"category": "single", "answerable": true}}
