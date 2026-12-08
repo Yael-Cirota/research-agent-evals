@@ -182,16 +182,55 @@ def claim_checks(*, output, **kwargs):
                         and is not tier 3. "Supported, by a good source, that the agent actually read."
 
     No claims at all -> [] (nothing to check). A judge answer of "INVALID" counts as not supported.
+    Claims but not one citation -> citation_precision is left out (no pairs to measure); recall and groundedness are 0.
+    Comments name the claims by position (#1 = the first non-gap claim), so the trace says what to look at.
     """
     by_n = {c["n"]: c for c in output["citations"]}
     real = [c for c in claims(output["report"]) if not c.is_gap]
     if not real:
         return []
-    # TODO: for each claim cl in real, for each citation number n in cl.cites:
-    #   cite = by_n.get(n, {"doc_id": "", "url": ""})
-    #   v = judge_claim(cl.text, excerpt_for(cl.text, cite["doc_id"]), cite["url"])["verdict"]
-    # Then compute the three values described above and return three Evaluations.
-    return []
+    fetched = set(output["fetched"])
+    pair_scores = []                     # one per (claim, citation) pair, for precision
+    recalled, grounded = 0, 0
+    uncited, unsupported, ungrounded, weak_pairs = [], [], [], []
+    for i, cl in enumerate(real, 1):
+        if not cl.cites:
+            uncited.append(f"#{i}")
+        supported_any = supported_good = False
+        for n in cl.cites:
+            cite = by_n.get(n, {"doc_id": "", "url": ""})
+            v = judge_claim(cl.text, excerpt_for(cl.text, cite["doc_id"]), cite["url"])["verdict"]
+            pair_scores.append(1.0 if v == "SUPPORTED" else 0.5 if v == "PARTIAL" else 0.0)
+            if v != "SUPPORTED":
+                weak_pairs.append(f"#{i}[{n}] {cite['doc_id'] or '?'}: {v}")
+                continue
+            supported_any = True
+            if cite["doc_id"] in fetched and TIER.get(host(cite["url"]), 3) != 3:
+                supported_good = True
+        recalled += supported_any
+        grounded += supported_good
+        if cl.cites and not supported_any:
+            unsupported.append(f"#{i}")
+        if supported_any and not supported_good:
+            ungrounded.append(f"#{i}")
+
+    def _c(*parts):
+        return "; ".join(p for p in parts if p)
+
+    out = [
+        Evaluation(name="citation_recall", value=recalled / len(real),
+                   comment=_c(f"no citation: {', '.join(uncited)}" if uncited else "",
+                              f"no supporting citation: {', '.join(unsupported)}" if unsupported else "")),
+        Evaluation(name="groundedness", value=grounded / len(real),
+                   comment=_c(f"supported only by an unfetched or tier-3 source: {', '.join(ungrounded)}"
+                              if ungrounded else "",
+                              f"not supported at all: {', '.join(uncited + unsupported)}"
+                              if uncited or unsupported else "")),
+    ]
+    if pair_scores:                      # no citations at all -> precision has nothing to measure
+        out.append(Evaluation(name="citation_precision", value=sum(pair_scores) / len(pair_scores),
+                              comment=f"not fully supported: {' | '.join(weak_pairs)}" if weak_pairs else ""))
+    return out
 
 
 # ---- step 3b -----------------------------------------------------------------------------------------------
