@@ -6,7 +6,7 @@ METRICS = [
     ("citation_precision", "higher"), ("citation_recall", "higher"), ("groundedness", "higher"),
     ("coverage", "higher"), ("vital_covered", "higher"), ("no_fabrication", "higher"),
     ("citations_fetched", "higher"), ("primary_share", "higher"), ("must_not_say", "higher"),
-    ("abstained", "lower"), ("n_claims", "info"), ("cost_usd", "lower"),
+    ("no_stale_source", "higher"), ("abstained", "lower"), ("n_claims", "info"), ("cost_usd", "lower"),
 ]
 
 

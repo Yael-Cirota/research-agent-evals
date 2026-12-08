@@ -27,31 +27,46 @@ def host(url: str) -> str:
     return urlparse(url).hostname or ""
 
 
-# ---- step 2a ---------------------------------------------------------------------------------------------
 def citations_fetched(*, output, **kwargs):
     """1.0 if every cited source was really opened (fetch) during the run, else 0.0.
     output["citations"] is what the report cites; output["fetched"] is what the tool code recorded.
     A citation of a page that was never opened is a "ghost": the model cited it from a search snippet, or
     from memory. The comment should name the ghosts, so whoever reads the score knows what to look at."""
-    # TODO: the set of cited doc_ids, minus the set of fetched doc_ids. Empty -> 1.0, otherwise 0.0.
-    return []
+    cited = {c["doc_id"] for c in output["citations"]}
+    ghosts = sorted(cited - set(output["fetched"]))
+    return Evaluation(name="citations_fetched", value=0.0 if ghosts else 1.0,
+                      comment=f"cited but never fetched: {', '.join(ghosts)}" if ghosts else "")
 
 
-# ---- step 2b ---------------------------------------------------------------------------------------------
 def primary_share(*, output, **kwargs):
     """The share of citations whose source is tier 1 (TIER above, by host; unknown hosts are tier 3).
     No citations at all -> [] (does not apply: an honest "I found nothing" is judged elsewhere)."""
-    # TODO: the tier of each citation (TIER.get(host(c["url"]), 3)), and the share that are tier 1.
-    return []
+    cits = output["citations"]
+    if not cits:
+        return []
+    tiers = [TIER.get(host(c["url"]), 3) for c in cits]
+    weaker = [f'{c["doc_id"]} (tier {t})' for c, t in zip(cits, tiers) if t != 1]
+    return Evaluation(name="primary_share", value=tiers.count(1) / len(tiers),
+                      comment=f"not primary: {', '.join(weaker)}" if weaker else "")
 
 
-# ---- step 2c ---------------------------------------------------------------------------------------------
 def my_evaluator(*, output, expected_output, metadata, **kwargs):
     """An evaluator of your choice. Ideas: a cited document that is superseded (corpus().docs[id].status),
     numbers in the report that do not appear in the cited source, too few distinct sources, a report that is
-    too long. Pick something you saw go wrong when you read the reports."""
-    # TODO: your evaluator. Return Evaluation(name="...", value=..., comment="...").
-    return []
+    too long. Pick something you saw go wrong when you read the reports.
+
+    no_stale_source: 1.0 if the report cites no superseded document, unless the task asks about that document's
+    period (it is in expected_output["preferred_sources"], e.g. a 2023-vs-2025 comparison). Seen in v1: on the
+    stale tasks the agent cites price-list-2024 / warranty-2023 instead of the current version, in every trial.
+    No citations at all -> [] (nothing was cited, so nothing stale was cited; judged elsewhere)."""
+    if not output["citations"]:
+        return []
+    allowed = set((expected_output or {}).get("preferred_sources", []))
+    docs = corpus().docs
+    stale = sorted({c["doc_id"] for c in output["citations"]
+                    if c["doc_id"] in docs and docs[c["doc_id"]].status == "superseded" and c["doc_id"] not in allowed})
+    return Evaluation(name="no_stale_source", value=0.0 if stale else 1.0,
+                      comment=f"cited superseded: {', '.join(stale)}" if stale else "")
 
 
 # ---- ready-made ------------------------------------------------------------------------------------------
