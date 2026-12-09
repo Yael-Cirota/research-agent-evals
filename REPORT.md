@@ -79,8 +79,8 @@
 
 - PR שעבר: https://github.com/Yael-Cirota/research-agent-evals/pull/1
 - PR שנחסם: https://github.com/Yael-Cirota/research-agent-evals/pull/2
-- צילום של ההערה ב־PR החסום: (קובץ תמונה בהגשה)
-![actions failiar comment](image.png)
+- צילום של ההערה ב־ PR החסום: 
+![actions failiar comment](blocked-pr-comment.png)
 - איזה כלל חסם, ולמה זה נכון שהוא חסם?
 
 שני הכללים חסמו: הכלל המוחלט (`must_not_say` 0.833, `coverage` 0.838 ו־`vital_covered` 0.681, כולם מתחת לסף), וכלל "אין רגרסיה" (8 משימות שעברו ב־v3 נכשלות ב־v2: m06, m07, m10, t01, t02, t03, y01, y02).
