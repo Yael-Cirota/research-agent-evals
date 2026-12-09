@@ -47,10 +47,20 @@ def check(summary: dict) -> list[tuple[str, float | None, float | None, str]]:
         elif "max" in rule and value > rule["max"]:
             failures.append((metric, value, rule["max"], f"{value:.3f} > {rule['max']}"))
 
-    # Challenge: the "no regression" rule. If baseline.json exists: every task marked true there must still pass
-    # (summary["items"], each with "id" and "passed"), and a task in the baseline that did not run is a failure
-    # too. Append ("baseline", <how many>, 0, "<which tasks>") to failures.
-    pass
+    # No regression: every task that passed in the approved baseline must still pass.
+    # A baseline task that did not run at all counts as a failure too (fail closed).
+    if BASELINE.exists():
+        baseline = json.loads(BASELINE.read_text(encoding="utf-8")).get("tasks", {})
+        current = {i["id"]: i["passed"] for i in summary["items"]}
+        regressed = sorted(t for t, was_ok in baseline.items() if was_ok and current.get(t) is False)
+        missing = sorted(t for t, was_ok in baseline.items() if was_ok and t not in current)
+        if regressed or missing:
+            parts = []
+            if regressed:
+                parts.append("regressed (passed in baseline, fail now): " + ", ".join(regressed))
+            if missing:
+                parts.append("missing (in baseline, did not run): " + ", ".join(missing))
+            failures.append(("baseline", len(regressed) + len(missing), 0, "; ".join(parts)))
     return failures
 
 
